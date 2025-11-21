@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>博主个人主页 - 视频商品展示</title>
+    <style>
+        /* ==================== 1. 基础和布局样式 ==================== */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f2f5;
+        }
+        /* 头部导航条 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 40px;
+            background-color: #ffffff;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .login-btn {
+            background-color: #fa5e6b; /* 类似 Pinterest 的主题色 */
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+        .login-btn:hover {
+            background-color: #e04a55;
+        }
+
+        /* 博主信息区 */
+        .profile-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 50px 20px 30px;
+            text-align: center;
+        }
+        .avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-bottom: 15px;
+            border: 4px solid #ffffff;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        .signature {
+            color: #606770;
+            line-height: 1.6;
+            max-width: 600px;
+        }
+        .contact {
+            margin-top: 10px;
+            font-weight: bold;
+            color: #1877f2;
+        }
+
+        /* ==================== 2. 视频瀑布流布局（修复版） ==================== */
+        .video-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            padding: 20px 40px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* 响应式调整列数 */
+        @media (max-width: 1200px) {
+            .video-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+        }
+        @media (max-width: 768px) {
+            .video-grid { 
+                grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); 
+                padding: 20px 15px;
+                gap: 15px;
+            }
+        }
+        @media (max-width: 480px) {
+            .video-grid { 
+                grid-template-columns: 1fr; 
+                padding: 20px 10px;
+            }
+        }
+        
+        .video-card {
+            background-color: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            transition: transform 0.2s;
+            break-inside: avoid;
+        }
+        .video-card:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+        
+        .video-card video {
+            width: 100%;
+            height: auto;
+            display: block;
+            max-height: 400px;
+            object-fit: cover;
+        }
+        .video-info {
+            padding: 10px;
+            font-size: 14px;
+            color: #333;
+        }
+        .video-info h4 {
+            margin: 0 0 5px 0;
+            font-size: 16px;
+        }
+
+        /* ==================== 3. 模态框/弹窗样式 ==================== */
+        .modal {
+            display: none; /* 默认隐藏 */
+            position: fixed;
+            z-index: 200;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.9); /* 半透明黑色背景 */
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 5% auto; /* 居中显示 */
+            padding: 20px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 800px;
+            position: relative;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        .modal-video {
+            width: 100%;
+            max-height: 70vh;
+            display: block;
+        }
+        .close-btn {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            transition: color 0.3s;
+        }
+        .close-btn:hover,
+        .close-btn:focus {
+            color: #fa5e6b;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        /* 登录弹窗 (与视频弹窗共用 modal 样式，仅内容不同) */
+        .login-form {
+            padding: 20px;
+            text-align: center;
+        }
+        .login-form h3 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .login-form input[type="text"], 
+        .login-form input[type="password"] {
+            width: 80%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        .login-form button {
+            background-color: #1877f2;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        /* ==================== 4. 后台管理界面 (Admin) ==================== */
+        .admin-panel {
+            display: none; /* 默认隐藏 */
+            padding: 40px;
+            background-color: #ffffff;
+            margin: 20px auto;
+            max-width: 1000px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        .admin-panel h2 {
+            border-bottom: 2px solid #f0f2f5;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .admin-panel .form-group {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+        }
+        .admin-panel input[type="file"],
+        .admin-panel input[type="text"],
+        .admin-panel textarea {
+            display: block;
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .admin-panel button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .admin-panel button.danger {
+            background-color: #f44336;
+        }
+
+        /* 上传表单样式 */
+        .upload-form {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+        .upload-form input {
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>我的商品主页</h1>
+        <button id="loginButton" class="login-btn">
+            <span id="loginText">登 录</span>
+        </button>
+    </div>
+
+    <div class="profile-section" id="profileSection">
+        <img id="bloggerAvatar" class="avatar" src="https://via.placeholder.com/120/FF6347/FFFFFF?text=A" alt="博主头像">
+        <h2 id="bloggerName">Legolas 的好物分享</h2>
+        <p id="bloggerSignature" class="signature">
+            大家好，我是 Legolas！专注于挑选高性价比、实用性强的商品视频。
+            <br>
+            <span class="contact">联系方式：WeChat ID: legolas-vip | Email: legolas@example.com</span>
+        </p>
+    </div>
+
+    <div class="video-grid" id="videoGrid">
+        <!-- 视频卡片将通过JavaScript动态生成 -->
+    </div>
+
+    <div id="videoModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h3 id="modalVideoTitle"></h3>
+            <video id="modalVideoPlayer" class="modal-video" controls autoplay></video>
+        </div>
+    </div>
+
+    <div id="loginModal" class="modal">
+        <div class="modal-content" style="max-width: 400px;">
+            <span class="close-btn login-close-btn">&times;</span>
+            <div class="login-form">
+                <h3>后台管理系统登录</h3>
+                <input type="text" id="username" placeholder="账号">
+                <input type="password" id="password" placeholder="密码">
+                <p id="loginMessage" style="color: red;"></p>
+                <button id="submitLogin">确 认 登 录</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminPanel" class="admin-panel">
+        <h2>🚀 后台管理中心</h2>
+        
+        <div class="form-group">
+            <h3>1. 编辑博主信息</h3>
+            <p>当前博主名：<span id="currentBloggerName">Legolas 的好物分享</span></p>
+            <input type="text" id="editBloggerName" placeholder="输入新的博主名">
+            <button onclick="saveBloggerName()">保存博主名</button>
+        </div>
+        
+        <div class="form-group">
+            <h3>2. 编辑头像</h3>
+            <p>当前头像：<img id="adminAvatarPreview" src="https://via.placeholder.com/60/FF6347/FFFFFF?text=A" style="width: 60px; height: 60px; border-radius: 50%;"></p>
+            <input type="file" id="uploadAvatar" accept="image/*">
+            <button onclick="saveAvatar()">保存新头像</button>
+        </div>
+
+        <div class="form-group">
+            <h3>3. 编辑签名</h3>
+            <textarea id="editSignature" rows="4">大家好，我是 Legolas！专注于挑选高性价比、实用性强的商品视频。&#10;联系方式：WeChat ID: legolas-vip | Email: legolas@example.com</textarea>
+            <button onclick="saveSignature()">保存签名</button>
+        </div>
+
+        <div class="form-group">
+            <h3>4. 视频管理</h3>
+            
+            <div class="upload-form">
+                <h4>上传新视频</h4>
+                <input type="text" id="newVideoTitle" placeholder="视频标题">
+                <input type="file" id="newVideoFile" accept="video/*">
+                <button onclick="uploadNewVideo()">上传并上架</button>
+            </div>
+
+            <h4>首页视频列表</h4>
+            <div id="adminVideoList">
+                <!-- 视频管理列表将通过JavaScript动态生成 -->
+            </div>
+        </div>
+
+        <button class="danger" onclick="logout()">退出后台</button>
+    </div>
+
+    <script>
+        // ==================== JavaScript 交互逻辑 ====================
+
+        const ADMIN_USER = 'legolas';
+        const ADMIN_PASS = '12345';
+        let isLoggedIn = false;
+
+        // 模拟视频数据 (注意：这些视频链接需要是真实的、可公开访问的)
+        let videosData = [
+            { id: 1, title: "超强降噪蓝牙耳机", url: "https://www.w3schools.com/html/mov_bbb.mp4", display: true },
+            { id: 2, title: "多功能智能手表", url: "https://www.w3schools.com/html/movie.mp4", display: true },
+            { id: 3, title: "便携式高清投影仪", url: "https://sample-videos.com/video123/mp4/720/big_buck_bunny_720p_1mb.mp4", display: true },
+            { id: 4, title: "夏日清凉小风扇", url: "https://www.w3schools.com/html/mov_bbb.mp4", display: false },
+            { id: 5, title: "自拍补光灯套装", url: "https://sample-videos.com/video123/mp4/720/big_buck_bunny_720p_1mb.mp4", display: true },
+            { id: 6, title: "人体工学电脑椅", url: "https://www.w3schools.com/html/movie.mp4", display: true },
+        ];
+
+        // DOM 元素引用
+        const loginButton = document.getElementById('loginButton');
+        const loginText = document.getElementById('loginText');
+        const loginModal = document.getElementById('loginModal');
+        const videoModal = document.getElementById('videoModal');
+        const adminPanel = document.getElementById('adminPanel');
+        const profileSection = document.getElementById('profileSection');
+        const videoGrid = document.getElementById('videoGrid');
+        const adminVideoList = document.getElementById('adminVideoList');
+        const modalVideoPlayer = document.getElementById('modalVideoPlayer');
+        const modalVideoTitle = document.getElementById('modalVideoTitle');
+        const bloggerAvatar = document.getElementById('bloggerAvatar');
+        const bloggerName = document.getElementById('bloggerName');
+        const currentBloggerName = document.getElementById('currentBloggerName');
+        const bloggerSignature = document.getElementById('bloggerSignature');
+        const editSignature = document.getElementById('editSignature');
+        const adminAvatarPreview = document.getElementById('adminAvatarPreview');
+        const editBloggerName = document.getElementById('editBloggerName');
+        const newVideoTitle = document.getElementById('newVideoTitle');
+        const newVideoFile = document.getElementById('newVideoFile');
+
+        // 页面加载完成后首次渲染
+        document.addEventListener('DOMContentLoaded', () => {
+            renderVideoGrid();
+        });
+
+        // ==================== 1. 登录与后台管理 ====================
+
+        /** 切换主页/后台界面 */
+        function toggleAdminView(showAdmin) {
+            if (showAdmin) {
+                // 切换到后台视图
+                profileSection.style.display = 'none';
+                videoGrid.style.display = 'none';
+                adminPanel.style.display = 'block';
+                loginText.textContent = '退出后台';
+                renderAdminVideoList();
+            } else {
+                // 切换到主页视图
+                profileSection.style.display = 'flex';
+                videoGrid.style.display = 'grid';
+                adminPanel.style.display = 'none';
+                loginText.textContent = '登 录';
+                renderVideoGrid(); // 重新渲染首页，确保数据是最新的
+            }
+        }
+
+        /** 登出操作 */
+        function logout() {
+            isLoggedIn = false;
+            alert("已成功退出后台。");
+            toggleAdminView(false);
+        }
+
+        /** 登录按钮点击事件处理 */
+        loginButton.onclick = function() {
+            if (isLoggedIn) {
+                logout();
+            } else {
+                loginModal.style.display = 'block';
+            }
+        }
+
+        /** 提交登录表单 */
+        document.getElementById('submitLogin').onclick = function() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const message = document.getElementById('loginMessage');
+
+            if (username === ADMIN_USER && password === ADMIN_PASS) {
+                isLoggedIn = true;
+                loginModal.style.display = 'none';
+                document.getElementById('username').value = '';
+                document.getElementById('password').value = '';
+                message.textContent = '';
+                alert("登录成功！进入后台管理界面。");
+                toggleAdminView(true);
+            } else {
+                message.textContent = '账号或密码错误！';
+            }
+        }
+
+        // ==================== 2. 后台管理功能实现 ====================
+
+        /** 保存博主名 */
+        function saveBloggerName() {
+            const newName = editBloggerName.value.trim();
+            if (newName) {
+                // 实际项目中：这里应该调用后端 API 更新博主名
+                bloggerName.textContent = newName;
+                currentBloggerName.textContent = newName;
+                editBloggerName.value = '';
+                alert('博主名更新成功！');
+            } else {
+                alert('请输入有效的博主名');
+            }
+        }
+        window.saveBloggerName = saveBloggerName;
+
+        /** 保存新头像 */
+        function saveAvatar() {
+            const file = document.getElementById('uploadAvatar').files[0];
+            if (file) {
+                // 实际项目中：这里应该调用后端 API 上传文件
+                const newAvatarUrl = URL.createObjectURL(file);
+                bloggerAvatar.src = newAvatarUrl;
+                adminAvatarPreview.src = newAvatarUrl;
+                alert('头像更新成功 (仅前端预览)');
+            } else {
+                alert('请选择一个图片文件');
+            }
+        }
+        window.saveAvatar = saveAvatar;
+
+        /** 保存签名 */
+        function saveSignature() {
+            const newSignature = editSignature.value.replace(/\n/g, '<br>');
+            // 实际项目中：这里应该调用后端 API 更新签名
+            bloggerSignature.innerHTML = newSignature;
+            alert('签名更新成功！');
+        }
+        window.saveSignature = saveSignature;
+
+        /** 上传新视频 */
+        function uploadNewVideo() {
+            const title = newVideoTitle.value.trim();
+            const file = newVideoFile.files[0];
+            
+            if (!title) {
+                alert('请输入视频标题');
+                return;
+            }
+            
+            if (!file) {
+                alert('请选择视频文件');
+                return;
+            }
+            
+            // 实际项目中：这里应该调用后端 API 上传文件
+            const newVideoUrl = URL.createObjectURL(file);
+            const newVideoId = videosData.length > 0 ? Math.max(...videosData.map(v => v.id)) + 1 : 1;
+            
+            // 添加新视频到数据
+            videosData.push({
+                id: newVideoId,
+                title: title,
+                url: newVideoUrl,
+                display: true
+            });
+            
+            // 清空表单
+            newVideoTitle.value = '';
+            newVideoFile.value = '';
+            
+            alert('视频上传成功！');
+            renderAdminVideoList();
+        }
+        window.uploadNewVideo = uploadNewVideo;
+
+        /** 渲染后台视频列表 */
+        function renderAdminVideoList() {
+            adminVideoList.innerHTML = '';
+            videosData.forEach(video => {
+                const div = document.createElement('div');
+                div.style.padding = '10px 0';
+                div.style.borderBottom = '1px dashed #eee';
+                div.innerHTML = `
+                    <p>
+                        <strong>${video.title}</strong> 
+                        (${video.display ? '上架中' : '已撤下'})
+                    </p>
+                    <button 
+                        class="${video.display ? 'danger' : ''}"
+                        onclick="toggleVideoStatus(${video.id})">
+                        ${video.display ? '撤下视频' : '上架视频'}
+                    </button>
+                `;
+                adminVideoList.appendChild(div);
+            });
+        }
+
+        /** 切换视频上架状态 */
+        function toggleVideoStatus(id) {
+            const video = videosData.find(v => v.id === id);
+            if (video) {
+                video.display = !video.display;
+                alert(`视频 "${video.title}" 已${video.display ? '上架' : '撤下'}！`);
+                renderAdminVideoList(); // 刷新后台列表
+            }
+        }
+        window.toggleVideoStatus = toggleVideoStatus;
+
+        // ==================== 3. 首页视频网格渲染与交互 ====================
+
+        /** 渲染首页视频网格 */
+        function renderVideoGrid() {
+            videoGrid.innerHTML = '';
+            const displayVideos = videosData.filter(v => v.display);
+
+            displayVideos.forEach(video => {
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.setAttribute('data-url', video.url);
+                card.setAttribute('data-title', video.title);
+                
+                card.innerHTML = `
+                    <video src="${video.url}" preload="metadata" muted></video>
+                    <div class="video-info">
+                        <h4>${video.title}</h4>
+                        <p>点击播放/查看商品详情</p>
+                    </div>
+                `;
+                
+                card.onclick = handleVideoClick;
+                videoGrid.appendChild(card);
+            });
+        }
+
+        /** 视频卡片点击事件：弹出模态框播放 */
+        function handleVideoClick(event) {
+            const card = event.currentTarget;
+            const videoUrl = card.getAttribute('data-url');
+            const videoTitle = card.getAttribute('data-title');
+
+            modalVideoTitle.textContent = videoTitle;
+            modalVideoPlayer.src = videoUrl;
+            videoModal.style.display = 'block';
+        }
+
+        /** 关闭模态框 */
+        function closeModal(modalElement) {
+            modalElement.style.display = 'none';
+            // 如果是视频模态框，停止播放
+            if (modalElement.id === 'videoModal') {
+                modalVideoPlayer.pause();
+                modalVideoPlayer.currentTime = 0;
+            }
+        }
+
+        // 监听模态框关闭按钮和外部点击
+        document.querySelector('#videoModal .close-btn').onclick = () => closeModal(videoModal);
+        document.querySelector('#loginModal .login-close-btn').onclick = () => closeModal(loginModal);
+
+        window.onclick = function(event) {
+            if (event.target === videoModal) {
+                closeModal(videoModal);
+            }
+            if (event.target === loginModal) {
+                closeModal(loginModal);
+            }
+        }
+    </script>
+</body>
+</html>
